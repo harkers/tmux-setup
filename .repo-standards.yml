@@ -14,6 +14,7 @@ include_components: []
 exclude_components: []
 exclude_paths: []
 assurance:
-  baseline: infrastructure
+  baseline: library
   producers:
-    policy_validation: "python3 scripts/validate_policy.py --root . && python3 -m unittest discover -s tests -p 'test_validate_policy.py'"
+    tests: "python3 -m unittest discover -s tests -p 'test_*.py'"
+    lint: "python3 -m venv --without-pip /tmp/rs-ruff && python3 -m pip --python /tmp/rs-ruff/bin/python install -q --disable-pip-version-check ruff==0.6.9 && /tmp/rs-ruff/bin/ruff check ."
