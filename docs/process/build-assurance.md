@@ -1,4 +1,4 @@
-<!-- Managed by harkers/repo-standards at revision f63e7db4. Use .repo-standards.yml overrides instead of editing this header away. -->
+<!-- Managed by harkers/repo-standards at revision fa5ca13d. Use .repo-standards.yml overrides instead of editing this header away. -->
 
 # Build Assurance Standard
 
@@ -10,6 +10,7 @@ This standard defines which assurance controls must produce machine-verifiable e
 | --- | --- | --- | --- |
 | `RS-BUILD-001` | Canonical verification gate | Every implementation-capable repository | `BLOCKING` |
 | `RS-BUILD-002` | Completion evidence | Every build reaching `PR_READY` / `DONE` | `BLOCKING` |
+| `RS-BUILD-003` | Efficient, impact-aware verification | Every implementation-capable repository | `BLOCKING` |
 | `RS-SEC-001` | Secret detection | Every applicable source change | `BLOCKING` |
 | `RS-SEC-002` | Software Bill of Materials | Every releasable software build | `BLOCKING` |
 | `RS-SEC-003` | Vulnerability detection | Every applicable releasable build | `BLOCKING` |
@@ -36,6 +37,8 @@ Every implementation-capable repository SHOULD expose exactly one canonical veri
 
 `just verify` is the preferred interface. An equivalent repository-specific entrypoint MAY be used where justified, provided it is documented as the canonical gate. Agents SHOULD call that entrypoint instead of inventing their own sequence of checks.
 
+Run resource-intensive controls through the approved execution route described in the [Infrastructure Discovery Standard](infrastructure-discovery.md). Keep compilation caches on the execution host’s internal storage.
+
 ## RS-BUILD-002 — Completion evidence
 
 A build MUST NOT transition to `PR_READY` or `DONE` on prose alone. Every `REQUIRED` control MUST emit a `Verification Evidence Packet` conforming to `schemas/verification-evidence.schema.json`. Each control result carries exactly one status from the enum `PASS`, `WARN`, `FAIL`, `BLOCKED`, `NOT_APPLICABLE`, and blocking failures MUST be represented in the packet together with any tracked finding references.
@@ -55,6 +58,14 @@ status = BLOCKED_TOOLING
 missing_control = vulnerability_scan
 missing_tool = grype
 ```
+
+## RS-BUILD-003 — Efficient, impact-aware verification
+
+CI workflows MUST avoid running suites that cannot be affected by a change, using explicit path or impact rules. Test selection MUST fall back to the full regression suite when impact is uncertain or a change touches a dependency lockfile, shared dependency, or security-sensitive input. Full regression MUST run at integration points (including pushes to the main branch) and releases.
+
+Where supported, workflows MUST reuse compilation, dependency, toolchain, and scanner-install caches, including package registries and build outputs (for example, Cargo's registry and `target/`) and C/C++ build caches. Cache keys MUST include the relevant lockfiles and toolchain or pinned tool versions. Workflows MUST cancel superseded runs for the same ref.
+
+Conditional execution MUST preserve stable required-check reporting: every required context MUST report, through an always-running gate or a stable-name job that reports success only when its work is legitimately skipped. Impact rules MUST NOT suppress applicable security controls. Optimisation MUST NOT weaken tests, bypass enforced controls, or report success when required work was not completed.
 
 ## Profile applicability
 
@@ -228,11 +239,21 @@ repository override configuration, recorded against a linked issue.
 
 ### Re-runnable CI workflows
 
+Forgejo 17.0.2 reruns Actions natively. `POST /api/v1/repos/{owner}/{repo}/actions/runs/{run}/rerun`
+reruns a whole workflow and `POST .../actions/jobs/{job_id}/rerun` reruns one job; both answer 204,
+and the job call increments the attempt. `{run}` is the internal `action_run.id` from
+`/actions/runs`, not the run number shown in the web UI and not the task id from `/actions/tasks` —
+a wrong id returns 404. The job-level call is refused with 400 `job is still running` while the job
+row is stale at waiting/running, so recovery targets failed and cancelled jobs only.
+
+Use them under the existing transient-retry rule: at most one automatic retry, for a recognised
+transient failure only, only when no code has changed since the last run of that exact head SHA,
+never to retry a failing test. Record the run id, the classification and the actor.
+
 Every CI workflow triggered by `push` or `pull_request` (for example `validate.yml`,
-`verify.yml`) MUST also declare `workflow_dispatch`. Forgejo's API cannot re-run a finished job;
-dispatching the workflow on a ref (`POST /repos/{owner}/{repo}/actions/workflows/{file}/dispatches`)
-is the only API route to re-run a gate after a runner-side failure, without pushing an empty
-commit. Release workflows triggered only by tags are exempt.
+`verify.yml`) SHOULD still declare `workflow_dispatch`, so a human can re-execute a gate on a ref.
+It is no longer the only API route: the empty-commit and close-and-reopen workarounds are obsolete.
+Release workflows triggered only by tags are exempt.
 
 ## Lifecycle integration
 
