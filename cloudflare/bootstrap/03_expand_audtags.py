@@ -20,7 +20,7 @@ NEW_AUD = "433e68aefb169f3a03d85260590aa8a4804f9f3cc435ed3bcfce2f999dc3c88e"
 
 def load_env():
     token = account = None
-    with open(ENV_PATH) as f:
+    with open(ENV_PATH, encoding="utf-8") as f:
         for line in f:
             line = line.strip()
             if line.startswith("CF_API_TOKEN="):

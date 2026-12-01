@@ -14,7 +14,7 @@ ENV_PATH = "/Users/stu/Projects/ordered-edge/.env.secrets"
 
 def load_env():
     token = account = None
-    with open(ENV_PATH) as f:
+    with open(ENV_PATH, encoding="utf-8") as f:
         for line in f:
             line = line.strip()
             if line.startswith("CF_API_TOKEN="):
