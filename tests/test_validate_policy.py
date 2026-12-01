@@ -65,8 +65,10 @@ class ValidatePolicy(unittest.TestCase):
         self.assertRefused("is already defined")
 
     def test_public_upstream_is_refused(self) -> None:
-        self.mutate("caddy/Caddyfile", "reverse_proxy 127.0.0.1:8000", "reverse_proxy 203.0.113.7:8000")
-        self.assertRefused("not loopback or RFC 1918")
+        for public in ("8.8.8.8:8000", "203.0.113.7:8000", "100.64.0.1:8000"):  # global, documentation, CGNAT
+            self.setUp()
+            self.mutate("caddy/Caddyfile", "reverse_proxy 127.0.0.1:8000", f"reverse_proxy {public}")
+            self.assertRefused("not loopback or RFC 1918")
         self.setUp()
         self.mutate("caddy/Caddyfile", "reverse_proxy 127.0.0.1:8000", "reverse_proxy https://example.com:443")
         self.assertRefused("not loopback or RFC 1918")
@@ -135,7 +137,7 @@ class ValidatePolicy(unittest.TestCase):
         self.assertRefused("not a valid cron entry")
 
     def test_real_value_in_env_example_is_refused(self) -> None:
-        self.mutate("cloudflare/.env.example", "CF_API_TOKEN=<your-token-here>", "CF_API_TOKEN=abcdef0123456789")
+        self.mutate("cloudflare/.env.example", "CF_API_TOKEN=<your-token-here>", "CF_API_TOKEN=changeme")
         self.assertRefused("carries only <placeholders>")
 
     # vacuity

@@ -34,6 +34,7 @@ from pathlib import Path
 import yaml
 
 MANAGED = {"tools", "schemas", ".repo-standards", ".githooks", ".forgejo", ".github", ".git", "docs"}
+RFC1918 = tuple(ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"))
 SITE = re.compile(r"^http://[a-z0-9-]+\.harker\.systems$")
 SNIPPET = re.compile(r"^\(([A-Za-z0-9_-]+)\)$")
 CRON_KEYWORDS = {"@reboot", "@yearly", "@annually", "@monthly", "@weekly", "@daily", "@midnight", "@hourly"}
@@ -102,7 +103,8 @@ def check_caddyfile(path: Path, name: str) -> list[str]:
                 for upstream in (w for w in words[1:] if w != "{"):
                     host = re.sub(r"^\w+://", "", upstream).rsplit(":", 1)[0]
                     try:
-                        address_ok = ipaddress.ip_address(host).is_private
+                        ip = ipaddress.ip_address(host)
+                        address_ok = ip.is_loopback or any(ip in network for network in RFC1918)
                     except ValueError:
                         address_ok = host == "localhost"
                     if not address_ok:
