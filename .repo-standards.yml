@@ -14,4 +14,6 @@ include_components: []
 exclude_components: []
 exclude_paths: []
 assurance:
-  baseline: library
+  baseline: infrastructure
+  producers:
+    policy_validation: "python3 scripts/validate_policy.py --root . && python3 -m unittest discover -s tests -p 'test_validate_policy.py'"
