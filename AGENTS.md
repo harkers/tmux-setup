@@ -1,4 +1,4 @@
-<!-- Managed by harkers/repo-standards at revision f63e7db4. Use .repo-standards.yml overrides instead of editing this header away. -->
+<!-- Managed by harkers/repo-standards at revision fa5ca13d. Use .repo-standards.yml overrides instead of editing this header away. -->
 
 # Canonical Agent Operating Contract
 
@@ -31,42 +31,61 @@ Binding obligations, all defined in full by that document:
 - verify rather than assume wherever verification is reasonably possible;
 - `DONE` only when the mandatory completion gate is answered from evidence, otherwise
   `PARTIALLY_VERIFIED` / `BLOCKED` / `FAILED` / `REQUIRES_REMEDIATION`;
-- every material defect raised in GitHub through the repository's issue form, with the issue-quality
+- every material defect raised on Forgejo through the repository's issue form, with the issue-quality
   contract, reusing an existing issue when the root cause is already tracked;
-- every material finding reported through the finding contract, always including a `GitHub issue:`
+- every material finding reported through the finding contract, always including a `Tracking issue:`
   field;
 - deliverable work committed, pushed and PR-linked, with CI checked;
 - the last-turn review performed before any final response.
 
 ## Global rules
 
-- Canonical work management: before substantive work, resolve or create the WorkItem governed by the pinned canonical contract (`harkers/.github` `workitem/v4.1` + `workitem-gate/v8`) through the WorkHub CLI boundary; agents must not invent IDs, states or parallel TODO authorities, and must not vendor the contract locally — WorkHub refuses a local `workitem/` copy. See `harkers/.github#47`.
+- Canonical work management: **Forgejo is authoritative** for tasks, state and engineering audit records (owner decision 2026-12-01; WorkHub is deprecated and MUST NOT be used or written to). The unit of work is a Forgejo issue: before substantive work, find or open it; its labels, assignee, dependencies, pull request and reviews are its state. "WorkItem" in older process text means that issue. Agents must not create a parallel task ledger or TODO authority.
 - Do not implement directly from an architecture epic.
 - Every implementation change must belong to a bounded issue.
 - Every implementation issue must have an approved specification and implementation plan before coding begins.
 - Planning and decomposition follow `docs/process/planning-decomposition.md`: broad plans are split
   automatically into dependency-safe bounded execution units, and routine split decisions are not
   pushed back to the user.
-- Every mutating implementation issue MUST use exactly one dedicated, control-plane-assigned and verified branch/worktree before entering `READY` or `IN_PROGRESS`. The live/default checkout is not a valid mutation target. Agents consume the assigned worktree and MUST NOT create, switch, reuse or substitute another worktree. Read-only discovery/planning/review may run without a worktree when the control plane has verified and recorded the task's read-only scope.
+- Every mutating implementation issue MUST use exactly one dedicated, verified branch and worktree before entering `READY` or `IN_PROGRESS` (`docs/process/worktrees.md`). The live/default checkout is not a valid mutation target. An agent given a worktree uses it and MUST NOT create, switch to, reuse or substitute another. Read-only discovery, planning and review may run without a worktree when whoever assigns the task records its read-only scope on the issue or PR.
 - Workers may make claims; evidence verifiers decide whether material claims are supported by actual source evidence.
 - A worker must not mark its own task complete.
 - Reviewer findings are claims and may be `SUPPORTED`, `REFUTED` or `UNCLEAR` after verification.
 - Security review is separate from ordinary functional validation.
 - Safety/policy review is separate from cybersecurity review.
 - Reporter agents document work but do not edit production source or mark tasks complete.
-- Model routing is capability-based; concrete model names are defaults rather than architectural dependencies.
+- Model routing is capability-based; concrete model names are defaults rather than architectural dependencies. Tiers and their identifiers resolve through `routing/model-policy.yml` (`docs/process/model-routing.md`).
 - Cloud review must receive only the minimum necessary context and must not receive secrets, credentials, private keys, `.env` material or unrelated repository content.
 - Centrally managed standards files must not be edited to bypass required gates; use repository override configuration instead.
 - Every agent inherits `docs/process/behavioral-policy.md`; role contracts strengthen it and never weaken it.
 - Semantic memory, conversation history, summaries, reporter output and agent recollection are advisory evidence only; they never establish current operational state, and any recalled state claim is revalidated against the authoritative source before action.
-- Every material defect discovered in any repository is raised in GitHub using the repository's issue form, unless an existing issue already tracks the same root cause.
-- A material finding without a `GitHub issue:` reference is an incomplete report, not a complete one.
+- Forgejo (`https://forge.harker.systems`, owner `vulcan`) is the only forge: issues, pull requests and CI live there. GitHub `harkers/*` is a push mirror; never open, update or merge issues or pull requests there, and never use `gh` or the GitHub API to track or deliver work.
+- Every material defect discovered in any repository is raised on Forgejo using the repository's issue form, unless an existing issue already tracks the same root cause.
+- A material finding without a `Tracking issue:` reference is an incomplete report, not a complete one.
 - A known blocking defect is incompatible with `DONE`; use `BLOCKED`, `FAILED` or `REQUIRES_REMEDIATION`.
 - Local artefacts are not delivery: a commit, push, PR and CI check are part of the gate for deliverable engineering work.
 
 ## Knowledge
 
-Harker Systems uses Obsidian as its authoritative infrastructure and operational knowledge repository. Notion has been permanently retired. Before infrastructure work, consult relevant Obsidian documentation. Following substantive changes, update the affected Obsidian documentation. Use Forgejo for source code, version history and work tracking. Do not request, recommend, initialise or reconnect Notion. Never store credentials or secrets in Obsidian. Details: `docs/process/knowledge.md`.
+Harker Systems uses Obsidian as its authoritative infrastructure and operational knowledge repository. Notion has been permanently retired. Before infrastructure work, consult relevant Obsidian documentation. Following substantive changes, update the affected Obsidian documentation. Use Forgejo for source code, version history and work tracking. Do not request, recommend, initialise or reconnect Notion. Never store credentials or secrets in Obsidian. The vault is `/Users/stu/Harker-Knowledge` on the Mac; the KnowledgeHub note is `01-Projects/KnowledgeHub.md` inside it. Read it through the KnowledgeHub MCP server (`knowledgehub`, `http://192.168.10.120:8080/mcp`) — `search_knowledge`/`get_citation` for notes, `search_memory`/`get_project_context` for agent memory — when the vault is not mounted. Details: `docs/process/knowledge.md`.
+
+Use the Factory QMD tools in docs/process/knowledge.md for relevant repository discovery, architectural context and cross-repository research. Use direct repository inspection for authoritative decisions and when QMD is unavailable.
+
+## Secrets
+
+Infisical is the authoritative secrets store; new repositories and services start there, with one machine identity per role and service, no secret values in code, logs or prompts, and no fallback to an owner credential. Existing consumers keep their recorded store until moved. Details: `docs/process/secrets.md`.
+
+## Logging
+
+Software built or changed here ships with useful logs and a verbose mode: a log level settable without a rebuild (default `info`, verbose `debug`), every user-visible failure logged at `warn`/`error` with actionable context, client apps reporting failures to the server log, and no secrets in logs. Missing logging is a review finding. Details: `docs/process/logging.md`.
+
+## Engineering and operability
+
+New work starts on a new branch in its own worktree, never the live checkout. Tools are CLI-first. Services check their dependencies at startup, treat third-party rate limits as configuration and back off on `429`/`503`, run long jobs inside the service with visible progress, and report their version. Every deploy keeps a rollback. Tests never depend on wall-clock timing. Host moves follow the vault runbook. The Harker Knowledge vault is updated as the human reference. Details: `docs/process/engineering.md`.
+
+## Infrastructure discovery
+
+Mandatory for every Software Factory project. Before any task that touches a host, a path or a deployed service, read and follow `docs/process/infrastructure-discovery.md`. That file is the single canonical text; nothing here restates or narrows it.
 
 ## Required delivery flow
 
@@ -82,22 +101,45 @@ After a bounded task is implemented and its targeted validation passes:
 4. If no PR exists and at least one verified implementation commit exists, a draft PR is opened using the repository PR template.
 5. Subsequent bounded tasks create further atomic commits on the same branch and update the same PR.
 6. A PR may move from draft to ready only after configured review, verification and CI gates pass.
-7. Delivery Ops must never merge merely because an agent says work is complete.
+7. Delivery Ops must never merge merely because an agent says work is complete. It merges when the conditions in `standards/delivery-governance.md` hold (independent review of the exact head, green CI, evidence), and not otherwise.
 
 ## Task sizing
 
 Tasks must fit comfortably within one local-model working session. If a task requires broad multi-module reasoning, split it before dispatch or escalate planning to the coordinator.
 
+## Model allocation
+
+Models are allocated by tier from repo-standards `routing/model-policy.yml`, the single source of truth (`docs/process/model-routing.md`):
+
+Owner revision 2026-11-28: prioritise the lowest-cost capable model.
+
+| Work | Tier | Anthropic | OpenAI | Effort |
+|---|---|---|---|---|
+| Mechanical operations | `mechanical` | Haiku | Luna | low |
+| Routine implementation, testing and documentation | `routine` | Haiku | Luna | low |
+| Coordination, substantive analysis and independent review | `standard` | Sonnet | Sol | medium |
+| Complex implementation, debugging and advanced review | `complex` | Opus | Astra | high |
+| Exceptional architecture, security and reasoning challenges | `exceptional` | Fable | highest suitable approved model (Astra) | high |
+
+- Also `deterministic` (scripts and CLIs, no model) and `local` (bounded, single-turn, assertion-checked subtasks only, for task kinds with a qualification record).
+- Execution method precedes model choice: every coordinator and subagent must apply the direct-first hierarchy in `docs/process/model-routing.md`; do not commission an agent when direct deterministic execution suffices. Otherwise choose the lowest-cost capable tier, explicitly, with minimum sufficient context; assurance gates remain unchanged.
+- Every delegated launch names its tier and that tier's model explicitly; never inherit the coordinator's model. Coordinators default to `standard`; for model-requiring work, delegate suitable tasks to cheaper tiers rather than use the more expensive coordinator session. Complete direct deterministic tasks directly. `complex` only where the orchestration itself is complex (multi-repository release coordination, architecture decisions, security-critical or data-preservation judgement); `exceptional` only with a recorded reason.
+- Escalate only for task complexity, a demonstrated capability limitation or an existing assurance requirement, and record the reason. Use the lowest suitable reasoning effort; never a global default of high.
+- Advisory budgets per delegated task: mechanical 5,000 to 20,000 tokens; routine 5,000 to 30,000; standard 20,000 to 60,000; complex 40,000 to 100,000; exceptional 60,000 to 150,000; local proportionate.
+- No agent waits for CI or polls: that is deterministic work. No silent fallback; no escalation after an ordinary defect or failed test.
+
 ## Review routing
 
-Default routes:
+Capability routes resolve through `routing/model-policy.yml` (`capability_routes`, which gives each route's tier); the concrete default model for each is in `routing/models.example.yaml`:
 
-- `REVIEW_FAST` → Swift Qwen3.8 OQ6/MTP
-- `REVIEW_CLOUD` → gpt-oss 120B cloud seat (`cloud-gpt-oss`)
-- `REVIEW_DISSENT` → Gemma 4 31B (`gemma4-31b-31g`, local)
-- `EVIDENCE_VERIFICATION` → Granite 4.2 8B
-- `SECURITY_REVIEW` → Titus Cybersecurity 35B
-- `SAFETY_POLICY_REVIEW` → Granite Guardian 4.1 8B
+- `REVIEW_FAST` → `local` tier
+- `REVIEW_CLOUD` → `standard` tier (cloud route)
+- `REVIEW_DISSENT` → `local` tier
+- `EVIDENCE_VERIFICATION` → `local` tier
+- `SECURITY_REVIEW` → `local` tier
+- `SAFETY_POLICY_REVIEW` → `local` tier
+
+These are first-pass routes. An independent reviewer's tier follows change risk: `standard` for ordinary changes, `complex` for migration, data preservation and security-critical changes.
 
 Cloud review is conditional. Low-risk changes may remain entirely local. Material, complex, high-risk or explicitly configured PRs may escalate to the cloud reviewer.
 
