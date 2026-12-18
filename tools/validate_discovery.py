@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Managed by harkers/repo-standards at revision fa5ca13d. Use .repo-standards.yml overrides instead of editing this header away.
+# Managed by harkers/repo-standards at revision dc663a21. Use .repo-standards.yml overrides instead of editing this header away.
 """Validate infrastructure discovery records (standards/infrastructure-discovery.md).
 
 A record says what an agent verified about one host before a task touched it:

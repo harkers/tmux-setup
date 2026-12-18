@@ -1,4 +1,4 @@
-<!-- Managed by harkers/repo-standards at revision fa5ca13d. Use .repo-standards.yml overrides instead of editing this header away. -->
+<!-- Managed by harkers/repo-standards at revision dc663a21. Use .repo-standards.yml overrides instead of editing this header away. -->
 
 # Pull Request Standard
 
@@ -27,6 +27,11 @@ first verified commit
 ```
 
 ## Required PR content
+
+The managed template is `.forgejo/PULL_REQUEST_TEMPLATE.md`. Forgejo pre-fills it in the web form
+only: a pull request opened through the API has to copy the `Verification:` block into its body
+itself. A repository that already has its own file at that path keeps it, because sync never
+overwrites a file without the managed marker; delete the local file to take the managed one.
 
 A PR records:
 

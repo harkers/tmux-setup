@@ -1,4 +1,4 @@
-<!-- Managed by harkers/repo-standards at revision fa5ca13d. Use .repo-standards.yml overrides instead of editing this header away. -->
+<!-- Managed by harkers/repo-standards at revision dc663a21. Use .repo-standards.yml overrides instead of editing this header away. -->
 
 # Branch and Worktree Standard
 
@@ -8,7 +8,7 @@ Read-only discovery, planning and review MAY run without a worktree when whoever
 
 ## Ownership invariant
 
-One bounded implementation issue owns one branch and one dedicated worktree, held by one agent instance at a time. Different roles may work from the same issue worktree only where they run as the same operating-system account; across accounts (the Software Factory's implementer, reviewer and coordinator) nothing is shared on disk: a reviewer reads the pull request or takes its own disposable checkout.
+One bounded implementation issue owns one branch and one dedicated worktree, held by one agent instance at a time. Different roles may work from the same issue worktree only where they run as the same operating-system account; across accounts nothing is shared on disk: a reviewer reads the pull request or takes its own disposable checkout.
 
 **Claim.** Every mutating claim on an issue, by the scheduled coordinator or by a session taking the task by hand, is the creation of that issue's one claim branch, `issue/<n>`, in a way that fails if it already exists: the forge's branch-create API (only the request that creates it wins), or `git push --force-with-lease=issue/<n>: origin <base>:refs/heads/issue/<n>`. A plain push is not a claim: two plain pushes of the same commit both succeed. After winning, the claimant records on the issue: host, account, worktree path, base revision and instance, then re-reads the record before changing anything. An agent given a claimed worktree consumes it and does not choose another.
 

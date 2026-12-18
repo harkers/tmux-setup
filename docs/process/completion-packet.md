@@ -1,4 +1,4 @@
-<!-- Managed by harkers/repo-standards at revision fa5ca13d. Use .repo-standards.yml overrides instead of editing this header away. -->
+<!-- Managed by harkers/repo-standards at revision dc663a21. Use .repo-standards.yml overrides instead of editing this header away. -->
 
 # Completion Packet Standard
 
@@ -226,7 +226,7 @@ The forward-progress governor and dispatch tooling must use `highest_unresolved_
 - `NOT_APPLICABLE` requires a reason and alternate deterministic validation; it is not an unverified bypass.
 - `BLOCKED` cannot be translated into successful TDD evidence.
 - `RETROSPECTIVE` is a recorded exception, not TDD evidence. It needs the `P1` defect, GREEN and disabled-behaviour logs, independent verification and a quoted, dated owner authorisation; without all of them the mode is `BLOCKED`.
-- Builder TDD does not replace the independent `TESTING` state or independent review.
+- Builder TDD does not replace the independent `TESTING` state or the final-head self-review.
 - `UNCLEAR` is valid when evidence is insufficient.
 - Every material discovered defect receives exactly one `P0`–`P3` priority and one defect state.
 - Priority is based on impact/risk, never on how easy the fix appears.
