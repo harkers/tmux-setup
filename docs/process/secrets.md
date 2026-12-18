@@ -1,13 +1,36 @@
-<!-- Managed by harkers/repo-standards at revision fa5ca13d. Use .repo-standards.yml overrides instead of editing this header away. -->
+<!-- Managed by harkers/repo-standards at revision dc663a21. Use .repo-standards.yml overrides instead of editing this header away. -->
 
 # Secrets and Credentials Standard
 
 Owner brief, 2026-12-01: **Infisical (`infisical.harker.systems`) is the authoritative secrets store for
-the Software Factory and its infrastructure.** New repositories and services start there. Existing
+Harker Systems infrastructure.** New repositories and services start there. Existing
 consumers move one at a time; until a credential has moved, its recorded current store stays in use.
-This file is the canonical policy. The migration state and inventory are in the Harker Knowledge vault
-(`02-Infrastructure/Central secrets migration.md`) and
-[zeus-infra issue 73](https://forge.harker.systems/vulcan/zeus-infra/issues/73), not here.
+This file is the canonical policy. The credential inventory (names only: owner, consumers, scope, store,
+expiry, rotation, status) and the containment runbook are in
+[zeus-infra `docs/credential-inventory.md`](https://forge.harker.systems/vulcan/zeus-infra/src/branch/main/docs/credential-inventory.md);
+the migration log and where copies sit are in the Harker Knowledge vault
+(`02-Infrastructure/Central secrets migration.md`); tracking is
+[zeus-infra issue 73](https://forge.harker.systems/vulcan/zeus-infra/issues/73). None of that is copied here.
+
+## Confirmed exposure: contain first
+
+A value seen in model-visible content, a commit, an issue, a log or anywhere public is exposed. Contain it before
+anything else: stop using and stop repeating it (never print or test it again to check), record it by name only,
+then rotate at the issuer, update Infisical before each delivered copy, prove each consumer, revoke the old value and
+confirm it is refused. Rotation and revocation are owner-authorised (`docs/process/delivery-governance.md`); an agent
+prepares the exact steps. The steps and tools are in the containment runbook linked above.
+
+## Before a commit
+
+CI scans every pull request (`secret_detection`, and the trusted verifier with the central configuration). To catch
+a secret before it enters history, scan the staged change with the same pinned gitleaks and the central
+configuration from a repo-standards checkout:
+
+```bash
+gitleaks git --pre-commit --staged --redact --no-banner --config <repo-standards>/policy/gitleaks.toml .
+```
+
+Exit 0 means no finding; exit 1 means remove the value from the change (and, if it was ever real, rotate it).
 
 ## Rules for anything new
 
@@ -36,6 +59,61 @@ This file is the canonical policy. The migration state and inventory are in the 
 8. **Prove it before retiring the old copy**: the consumer works unattended and after a restart, and an
    unrelated identity is refused.
 
+## Build machines: fetch at each use
+
+Owner request, 2026-12-06 ([issue 249](https://forge.harker.systems/vulcan/repo-standards/issues/249)). One
+rule for every machine that builds, tests, reviews or merges with a service credential: **Zen, Ares and the
+Mac.** It applies rules 4, 6 and 7 to those machines and adds nothing looser. It is what lets a credential be
+rotated on a schedule
+([zeus-infra issue 96](https://forge.harker.systems/vulcan/zeus-infra/issues/96)) without a step on each
+machine.
+
+1. **Fetch at each use.** A process that needs a secret fetches it from Infisical when it needs it, inside
+   that process, and holds it in memory only for that operation. A long-running service may hold a value for
+   its own lifetime (rule 6) only if it fetches again when the forge or provider refuses the value.
+2. **No stored copy.** The machine holds its own Infisical machine identity (rule 4) and nothing else: no
+   role token in a Keychain item, a credential store, a `.env` file, a shell profile, an environment
+   variable set at login, a cache directory or a file on disk. A copy goes stale at the next rotation and is
+   one more place a token leaks from.
+3. **Git over HTTPS through a credential helper.** Git reaches Forgejo with a helper that fetches the role's
+   token at use and prints it to git only. No token in a remote address, in `.git/config`, in a global git
+   configuration, in `GIT_ASKPASS` scripts holding a value, or in `git credential-store`,
+   `git credential-osxkeychain` or any other helper that saves what it is given. The helper:
+   - answers `get` only, and ignores `store` and `erase`, so nothing is ever saved;
+   - offers the token only for `protocol=https` and the configured Forgejo host, and refuses a request that
+     repeats a field;
+   - offers the token of the role that machine account holds, and no other role's;
+   - fails closed (point 4) and never prompts.
+
+   The reference is `git_credential` in
+   [zeus-infra `sfsecrets/sfsecrets.py`](https://forge.harker.systems/vulcan/zeus-infra/src/branch/main/sfsecrets/sfsecrets.py),
+   installed on Zen as `sf-secrets git-credential`. A machine uses that tool; it does not write its own.
+4. **Fail closed, with one stated error.** When Infisical is unreachable, refuses the identity or does not
+   hold the secret, the operation stops, exits non-zero and prints one line that names the tool, the secret
+   by name and the reason, and never a value:
+
+       <tool>: cannot fetch <SECRET_NAME> from Infisical (<unreachable | refused: HTTP <status> | not found>); nothing was done
+
+   It does not retry with a cached value, another identity, another store or a prompt. For `sf-secrets` this
+   is its existing `Unavailable`, `Denied` and `Config` failures and their exit statuses; a new tool uses the
+   same wording.
+5. **A rotation needs no step on the machine.** After a secret is replaced in Infisical the next use reads
+   the new value. A machine that needs a sync, a restart or an owner command after a rotation does not meet
+   this standard.
+6. **Checked, not assumed.** Each machine is checked against points 1 to 5 and the result is recorded in the
+   credential inventory with the date. Each gap is its own issue. The check is: search the machine for a
+   stored role token (Keychain items, git credential stores, configuration and environment), run one
+   operation per role, then run it again with Infisical made unreachable and compare the output with point 4.
+
+**State on 2026-12-06 (the inventory is authoritative; this paragraph is removed when the gaps close):** Zen
+reads through `sf-secrets` and has no known stored role token. The Mac does not meet points 2, 3 and 5: its
+Forgejo access is the owner's `forgejo`/`vulcan` Keychain item (the retired `forgejo-sf-*` role items are gone,
+checked 2026-12-18). Ares has not been checked. **Scheduled rotation must not be enabled for a role until
+every machine that uses that role meets this section.**
+
+Removing a stored copy, changing a machine's settings and creating a machine's Infisical identity are
+execution ("Moving an existing credential" below), not something a pull request to this file does.
+
 ## Moving an existing credential
 
 Writing and merging code that uses Infisical is routine. Importing, rotating or revoking a live
@@ -44,12 +122,12 @@ credential, or switching a production consumer, is execution and needs the autho
 
 ## Forgejo delivery credentials
 
-The shared tool is `sf-secrets`:
-[zeus-infra `sfsecrets/`](https://forge.harker.systems/vulcan/zeus-infra/src/branch/main/sfsecrets/README.md).
-Use it rather than writing another retrieval path. It is available on a host only once that host has been
-commissioned. Zen was commissioned on 2026-12-01. **Until delivery has moved to Zen's role accounts, the `forgejo-sf-agent`,
-`-reviewer` and `-coordinator` Keychain items stay in use on the Mac**, one role each. The vault note says which
-hosts are commissioned.
+The Software Factory service identities and their credentials (`sf-agent`, `sf-reviewer`, `sf-coordinator`) are retired
+(owner decisions 2026-12-15 and 2026-12-16). On the Mac, agents reach Forgejo over HTTPS with the owner's `vulcan` token
+from the Keychain item `forgejo` (account `vulcan`), read inside the calling process and never printed; never with the
+owner's SSH key. Commits are authored under the agent's own legitimate identity (`AGENTS.md`, "Attribution and work
+claims"); the pusher is `vulcan`. Agents do not use `sf-secrets` for Forgejo delivery; it remains the reference
+implementation for point 3 above.
 
 **Provider sign-in tokens (a narrow exception to rule 5).** An AI tool needs its own provider session to run. The
 exception covers only a session or sign-in token issued by that provider's own supported sign-in flow, including a

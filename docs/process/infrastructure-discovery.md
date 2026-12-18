@@ -1,8 +1,8 @@
-<!-- Managed by harkers/repo-standards at revision fa5ca13d. Use .repo-standards.yml overrides instead of editing this header away. -->
+<!-- Managed by harkers/repo-standards at revision dc663a21. Use .repo-standards.yml overrides instead of editing this header away. -->
 
 # Infrastructure Discovery Standard
 
-Owner and coordinator decision, 2026-11-26: **mandatory for every Software Factory project.** This
+Owner and coordinator decision, 2026-11-26: **mandatory for every project.** This
 file is the single canonical text; `AGENTS.md`, `CLAUDE.md`, the agent role contracts, the global
 Claude instructions and the Harker Knowledge vault note **Infrastructure discovery standard** point
 here rather than copying it. It extends the knowledge standard (`docs/process/knowledge.md`), which
@@ -61,7 +61,7 @@ the deviation in the report.
 A non-material discrepancy does not block work: record it and correct it through the normal
 workflow (a vault note update, an issue or a pull request).
 
-## Software Factory workspaces and execution
+## Workspaces and execution
 
 Forgejo on Zeus is authoritative for source, issues, pull requests and delivery
 records. The Mac remains available for coordination, interactive development
@@ -182,6 +182,17 @@ After a substantive, verified change (an address, a deployment, a classification
 the affected vault note in place as `docs/process/knowledge.md` describes: read it first, change
 only what is needed, bump `updated`, set `verified` and `sources`. Never write secrets into a note
 or a discovery record.
+
+**Every** infrastructure change updates the vault in the same piece of work, not only the ones that
+change an address or a status: the host, service, firewall, identity or secrets-register note records
+what changed, when, who approved it, the backup and the rollback. A change with no vault update is
+not finished (owner instruction 2026-12-05).
+
+For Infisical (machine identities, memberships, projects, secrets) use the Infisical CLI or API as the
+preferred route, not the web UI (owner instruction 2026-12-05). Sign in as your own role identity
+(`infisical login --domain <instance>`), as `docs/process/secrets.md` requires; the owner's session is
+only for a step the owner assigned, and the vault note records that it was used. Never print a client
+secret, and deliver it to its host over SSH stdin into a mode-0600 file.
 
 ## Worked example (2026-11-26)
 
