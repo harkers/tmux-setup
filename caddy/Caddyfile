@@ -74,16 +74,6 @@ http://nextcloud.harker.systems {
 	}
 }
 
-http://forge.harker.systems {
-	reverse_proxy 127.0.0.1:4174 {
-		lb_try_duration 4s
-		lb_try_interval 250ms
-		transport http {
-			dial_timeout 8s
-		}
-	}
-}
-
 http://ollama.harker.systems {
 	reverse_proxy 127.0.0.1:8080 {
 		lb_try_duration 4s
