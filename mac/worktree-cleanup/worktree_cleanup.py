@@ -342,6 +342,9 @@ def clean(roots, keep_file, apply):
                         removed["targets"] += 1
                         reclaimed += size
             except (OSError, RuntimeError) as error:
+                if not os.path.isdir(path):  # a temporary worktree its owner deleted while we ran
+                    LOG.debug("gone during the run: %s", path)
+                    continue
                 errors += 1
                 LOG.error("kept %s: %s", path, error)
 
