@@ -64,6 +64,17 @@ def ident(path):
     return stat.st_dev, stat.st_ino
 
 
+def gone(path):
+    """True only when the folder no longer exists, not when it merely cannot be read."""
+    try:
+        os.stat(path)
+    except FileNotFoundError:
+        return True
+    except OSError:
+        pass
+    return False
+
+
 def discover(roots):
     """{common git dir identity: (common git dir, {folder identity: path})}"""
     found = []
@@ -81,9 +92,13 @@ def discover(roots):
         if code:
             LOG.warning("cannot read %s: %s", path, err[:200])
             return None
-        entry = repos.setdefault(ident(common), (common, {}))
-        if registered or ident(path) not in entry[1]:
-            entry[1][ident(path)] = path
+        try:
+            entry = repos.setdefault(ident(common), (common, {}))
+            if registered or ident(path) not in entry[1]:
+                entry[1][ident(path)] = path
+        except FileNotFoundError:
+            LOG.debug("gone during the run: %s", path)
+            return None
         return entry
 
     for path in found:
@@ -342,7 +357,7 @@ def clean(roots, keep_file, apply):
                         removed["targets"] += 1
                         reclaimed += size
             except (OSError, RuntimeError) as error:
-                if not os.path.isdir(path):  # a temporary worktree its owner deleted while we ran
+                if gone(path):  # a temporary worktree its owner deleted while we ran
                     LOG.debug("gone during the run: %s", path)
                     continue
                 errors += 1

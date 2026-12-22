@@ -268,6 +268,20 @@ class CleanupTest(unittest.TestCase):
         self.assertFalse(wt.exists())
         self.assertNotIn("ERROR", result.text)
 
+    def test_folder_deleted_while_being_discovered_does_not_stop_the_run(self):
+        vanishing, other = self.worktree("temporary"), self.worktree("done")
+        self.age(8)
+        # A git that deletes the folder just after answering where its repository is.
+        real = shutil.which("git")
+        wrapper = self.home / "bin" / "git"
+        self.write(wrapper, f'#!/bin/sh\n"{real}" "$@"; code=$?\n'
+                            f'case "$*" in *"{vanishing} rev-parse"*--git-common-dir*) rm -rf "{vanishing}";; esac\n'
+                            'exit $code\n')
+        wrapper.chmod(0o755)
+        self.env["PATH"] = f"{wrapper.parent}{os.pathsep}{self.env['PATH']}"
+        self.apply()
+        self.assertFalse(other.exists())
+
     def test_logs_to_a_file(self):
         self.worktree("done")
         self.age(8)
