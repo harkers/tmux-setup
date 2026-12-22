@@ -257,6 +257,31 @@ class CleanupTest(unittest.TestCase):
         self.apply()
         self.assertTrue(wt.exists())
 
+    def test_folder_deleted_by_someone_else_during_the_run_is_not_an_error(self):
+        wt = self.worktree("temporary")
+        # The fetch runs between discovery and checking, so this deletes the folder in that window.
+        hook = self.home / "upload-pack"
+        self.write(hook, f'#!/bin/sh\nrm -rf "{wt}"\nexec git-upload-pack "$@"\n')
+        hook.chmod(0o755)
+        self.git(self.repo, "config", "remote.origin.uploadpack", str(hook))
+        result = self.apply()
+        self.assertFalse(wt.exists())
+        self.assertNotIn("ERROR", result.text)
+
+    def test_folder_deleted_while_being_discovered_does_not_stop_the_run(self):
+        vanishing, other = self.worktree("temporary"), self.worktree("done")
+        self.age(8)
+        # A git that deletes the folder just after answering where its repository is.
+        real = shutil.which("git")
+        wrapper = self.home / "bin" / "git"
+        self.write(wrapper, f'#!/bin/sh\n"{real}" "$@"; code=$?\n'
+                            f'case "$*" in *"{vanishing} rev-parse"*--git-common-dir*) rm -rf "{vanishing}";; esac\n'
+                            'exit $code\n')
+        wrapper.chmod(0o755)
+        self.env["PATH"] = f"{wrapper.parent}{os.pathsep}{self.env['PATH']}"
+        self.apply()
+        self.assertFalse(other.exists())
+
     def test_logs_to_a_file(self):
         self.worktree("done")
         self.age(8)
