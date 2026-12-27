@@ -1,11 +1,11 @@
-# Weekly worktree cleanup (Mac)
+# Worktree and build cleanup (Mac)
 
-`worktree_cleanup.py` removes finished git worktrees and stale Cargo `target/` folders under `~/Projects`
+`worktree_cleanup.py` removes finished git worktrees and stale build folders (Cargo `target/`, Gradle `build/`, `node_modules`) under `~/Projects`
 (and any worktree those repositories register elsewhere). The script's docstring and tests are the rules.
 
 ```sh
 ~/.local/bin/worktree-cleanup --dry-run --verbose   # report only; says why each folder is kept
-~/.local/bin/worktree-cleanup --apply               # what the LaunchAgent runs, Sundays 03:00
+~/.local/bin/worktree-cleanup --apply               # what the LaunchAgent runs, every 6 hours
 ```
 
 - Keep a folder for good: add its path to `~/.config/worktree-cleanup/keep.txt`.

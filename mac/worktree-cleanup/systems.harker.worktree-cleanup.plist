@@ -9,9 +9,8 @@
     <string>/Users/stu/.local/bin/worktree-cleanup</string>
     <string>--apply</string>
   </array>
-  <!-- Sunday 03:00; a run missed during sleep starts on wake, one missed while shut down is skipped. -->
-  <key>StartCalendarInterval</key>
-  <dict><key>Weekday</key><integer>0</integer><key>Hour</key><integer>3</integer><key>Minute</key><integer>0</integer></dict>
+  <!-- Every 6 hours. -->
+  <key>StartInterval</key><integer>21600</integer>
   <key>EnvironmentVariables</key>
   <dict><key>PATH</key><string>/usr/bin:/bin:/usr/sbin:/sbin</string><key>LOG_LEVEL</key><string>INFO</string></dict>
   <key>StandardErrorPath</key><string>/Users/stu/Library/Logs/worktree-cleanup.err</string>
