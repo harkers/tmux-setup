@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Remove finished git worktrees and stale Cargo target/ folders. Dry run unless --apply.
+"""Remove finished git worktrees and stale build folders. Dry run unless --apply.
 
 A worktree goes only if it is clean, merged into the remote default branch, idle for 7 days, not in
 use or referenced, and holds nothing ignored that is not known to be regenerable. Branches are kept.
+Build folders are Cargo target/ and Gradle build/ idle for 3 days, and node_modules idle for 7 days
+in a checkout with no git activity for 7 days.
 When anything cannot be established, the folder stays.
 """
 import argparse
@@ -19,7 +21,7 @@ from collections import Counter
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-WORKTREE_DAYS, TARGET_DAYS = 7, 3
+WORKTREE_DAYS, BUILD_DAYS, NODE_DAYS = 7, 3, 7
 HOME = Path.home()
 LOG = logging.getLogger("worktree-cleanup")
 
@@ -262,6 +264,12 @@ def is_merged(path, base):
     return not code and tree == must(path, "rev-parse", f"{base}^{{tree}}")
 
 
+def git_activity(git_dir):
+    """When git last did something in the checkout that owns git_dir."""
+    stamps = (os.path.join(git_dir, n) for n in ("HEAD", "index", "logs/HEAD"))
+    return max((os.path.getmtime(p) for p in stamps if os.path.exists(p)), default=0)
+
+
 def keep_reason(path, base, others, guard):
     """(why the worktree stays, extra detail, bytes). Reason None means remove it."""
     low = path.casefold() + os.sep
@@ -282,9 +290,7 @@ def keep_reason(path, base, others, guard):
     newest, size, nested = scan(path)
     if nested:
         return "contains another checkout", "", 0
-    stamps = [os.path.getmtime(p) for p in (os.path.join(git_dir, n) for n in ("HEAD", "index", "logs/HEAD"))
-              if os.path.exists(p)]
-    if idle_days(max([newest, *stamps])) < WORKTREE_DAYS:
+    if idle_days(max(newest, git_activity(git_dir))) < WORKTREE_DAYS:
         return f"used in the last {WORKTREE_DAYS} days", "", 0
     entry = unknown_ignored(path)
     if entry:
@@ -296,13 +302,20 @@ def keep_reason(path, base, others, guard):
     return reason, "", size
 
 
-def targets(checkout):
-    for folder, dirs, _ in os.walk(checkout):
-        if "target" in dirs:
-            path = os.path.join(folder, "target")
-            if is_cargo_target(path):
+def build_dirs(checkout):
+    """Folders under a checkout that a build tool will recreate."""
+    for folder, dirs, files in os.walk(checkout):
+        found = []
+        for name in dirs:
+            path = os.path.join(folder, name)
+            if os.path.islink(path):
+                continue
+            if (name == "target" and is_cargo_target(path)
+                    or name == "node_modules" and "package.json" in files
+                    or name == "build" and {"build.gradle", "build.gradle.kts"} & set(files)):
+                found.append(name)
                 yield path
-        dirs[:] = [d for d in dirs if d not in (".git", "node_modules", "target")
+        dirs[:] = [d for d in dirs if d not in (".git", "node_modules", "target", *found)
                    and not os.path.exists(os.path.join(folder, d, ".git"))]
 
 
@@ -338,23 +351,29 @@ def clean(roots, keep_file, apply):
                         reclaimed += size
                         continue
                     keep(path, reason, detail)
-                for target in targets(path):
-                    newest, size, nested = scan(target)
+                for build in build_dirs(path):
+                    node = os.path.basename(build) == "node_modules"
+                    days = NODE_DAYS if node else BUILD_DAYS
+                    newest, size, nested = scan(build)
+                    if node:  # its own dates only show the last install, not the last use
+                        newest = max(newest, git_activity(git_dir))
                     if nested:
-                        keep(target, "contains another checkout", "in target")
-                    elif idle_days(newest) < TARGET_DAYS:
-                        keep(target, f"built in the last {TARGET_DAYS} days")
-                    elif git(path, "check-ignore", "-q", target)[0] or must(path, "ls-files", "--", target):
-                        keep(target, "target not ignored by git")
-                    elif found := sensitive_file(path, target):
-                        keep(target, "untracked credential or database", found)
-                    elif reason := guard.blocked(path):
-                        keep(target, reason)
+                        keep(build, "contains another checkout", "in build folder")
+                    elif idle_days(newest) < days:
+                        keep(build, f"used in the last {days} days")
+                    elif git(path, "check-ignore", "-q", build)[0] or must(path, "ls-files", "--", build):
+                        keep(build, "build folder not ignored by git")
+                    # packages ship files named like credentials, so node_modules is not searched
+                    elif not node and (found := sensitive_file(path, build)):
+                        keep(build, "untracked credential or database", found)
+                    # a config or process that uses the project needs its node_modules
+                    elif reason := guard.blocked(os.path.dirname(build) if node else build):
+                        keep(build, reason)
                     else:
                         if apply:
-                            shutil.rmtree(target)
-                        LOG.info("%s target %s (%.0f MB)", verb, target, size / 1e6)
-                        removed["targets"] += 1
+                            shutil.rmtree(build)
+                        LOG.info("%s build folder %s (%.0f MB)", verb, build, size / 1e6)
+                        removed["builds"] += 1
                         reclaimed += size
             except (OSError, RuntimeError) as error:
                 if gone(path):  # a temporary worktree its owner deleted while we ran
@@ -363,8 +382,8 @@ def clean(roots, keep_file, apply):
                 errors += 1
                 LOG.error("kept %s: %s", path, error)
 
-    LOG.info("%s %d worktrees and %d target folders; %s %.2f GB; %.1f GB free; errors %d; kept: %s",
-             verb, removed["worktrees"], removed["targets"], "reclaimed" if apply else "would have reclaimed",
+    LOG.info("%s %d worktrees and %d build folders; %s %.2f GB; %.1f GB free; errors %d; kept: %s",
+             verb, removed["worktrees"], removed["builds"], "reclaimed" if apply else "would have reclaimed",
              reclaimed / 1e9, shutil.disk_usage(HOME).free / 1e9, errors,
              ", ".join(f"{n} {r}" for r, n in kept.most_common()) or "none")
     return 1 if errors else 0
