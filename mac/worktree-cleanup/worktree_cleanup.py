@@ -181,6 +181,18 @@ def symlinks(roots):
     return [(link.casefold(), os.path.realpath(link).casefold()) for link in links]
 
 
+def module_links(checkouts):
+    """node_modules symlinks at any depth: worktrees borrow each other's installs."""
+    links = []
+    for checkout in checkouts:
+        for folder, dirs, _ in os.walk(checkout):
+            path = os.path.join(folder, "node_modules")
+            if "node_modules" in dirs and os.path.islink(path):
+                links.append((path.casefold(), os.path.realpath(path).casefold()))
+            dirs[:] = [d for d in dirs if d not in (".git", "node_modules", "target")]
+    return links
+
+
 class Guard:
     def __init__(self, roots, keep_file):
         self.refs, self.links = references(), symlinks(roots)
@@ -308,7 +320,7 @@ def build_dirs(checkout):
         found = []
         for name in dirs:
             path = os.path.join(folder, name)
-            if os.path.islink(path):
+            if os.path.islink(path) or os.path.exists(os.path.join(path, ".git")):
                 continue
             if (name == "target" and is_cargo_target(path)
                     or name == "node_modules" and "package.json" in files
@@ -323,6 +335,7 @@ def clean(roots, keep_file, apply):
     guard = Guard(roots, keep_file)
     repos = discover(roots)
     every = [p for _, checkouts in repos.values() for p in checkouts.values()]
+    guard.links += module_links(every)
     kept, removed, reclaimed, errors = Counter(), Counter(), 0, 0
     verb = "removed" if apply else "would remove"
 
@@ -366,8 +379,8 @@ def clean(roots, keep_file, apply):
                     # packages ship files named like credentials, so node_modules is not searched
                     elif not node and (found := sensitive_file(path, build)):
                         keep(build, "untracked credential or database", found)
-                    # a config or process that uses the project needs its node_modules
-                    elif reason := guard.blocked(os.path.dirname(build) if node else build):
+                    # anything using the checkout may need any of its build output
+                    elif reason := guard.blocked(path):
                         keep(build, reason)
                     else:
                         if apply:

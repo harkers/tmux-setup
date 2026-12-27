@@ -65,3 +65,26 @@ class BuildFolders(unittest.TestCase):
         os.utime(self.repo / ".git/index")
         self.clean()
         self.assertTrue(self.builds[0].exists())
+
+    def test_build_folders_stay_while_something_runs_in_the_checkout(self):
+        age(self.repo, 30)
+        server = subprocess.Popen(["sleep", "300"], cwd=self.repo)
+        self.addCleanup(server.wait)
+        self.addCleanup(server.kill)
+        self.clean()
+        self.assertEqual([f.exists() for f in self.builds], [True, True])
+
+    def test_node_modules_another_checkout_links_to_stays(self):
+        link = self.top / "projects" / "wt" / ".claude" / "feature" / "web" / "node_modules"
+        link.parent.mkdir(parents=True)
+        subprocess.run(["git", "init", "-q", str(self.top / "projects" / "wt")], check=True)
+        link.symlink_to(self.builds[0])
+        age(self.repo, 30)
+        self.clean()
+        self.assertTrue(self.builds[0].exists())
+
+    def test_build_folder_that_is_a_repository_stays(self):
+        subprocess.run(["git", "init", "-q", str(self.builds[1])], check=True)
+        age(self.repo, 30)
+        self.clean()
+        self.assertTrue(self.builds[1].exists())
